@@ -1,0 +1,61 @@
+---
+- name: Mise à jour du cache apt
+  apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Installation des packages de base
+  apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Configuration du timezone
+  timezone:
+    name: "{{ timezone }}"
+
+- name: UFW — politique par défaut (deny incoming)
+  ufw:
+    policy: deny
+    direction: incoming
+
+- name: UFW — autoriser SSH (port 22)
+  ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+    comment: SSH
+
+- name: UFW — autoriser WireGuard (port 51820)
+  ufw:
+    rule: allow
+    port: "51820"
+    proto: udp
+    comment: WireGuard VPN
+
+- name: UFW — activer le pare-feu
+  ufw:
+    state: enabled
+
+- name: fail2ban — démarrer et activer
+  service:
+    name: fail2ban
+    state: started
+    enabled: true
+
+- name: Désactiver les mises à jour automatiques non souhaitées
+  lineinfile:
+    path: /etc/apt/apt.conf.d/20auto-upgrades
+    regexp: '^APT::Periodic::Unattended-Upgrade'
+    line: 'APT::Periodic::Unattended-Upgrade "1";'
+    create: true
+
+- name: Créer le groupe docker (pour non-root)
+  group:
+    name: docker
+    state: present
+
+- name: Ajouter l'utilisateur au groupe docker
+  user:
+    name: "{{ ansible_user }}"
+    groups: docker
+    append: true

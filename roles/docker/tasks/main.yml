@@ -1,0 +1,52 @@
+---
+- name: Supprimer les anciennes versions de Docker
+  apt:
+    name:
+      - docker
+      - docker-engine
+      - docker.io
+      - containerd
+      - runc
+    state: absent
+    purge: true
+  ignore_errors: true
+
+- name: Ajouter la clé GPG officielle Docker
+  apt_key:
+    url: https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg
+    state: present
+
+- name: Ajouter le dépôt Docker
+  apt_repository:
+    repo: >
+      deb [arch={{ ansible_architecture | replace('aarch64','arm64') | replace('x86_64','amd64') }}]
+      https://download.docker.com/linux/{{ ansible_distribution | lower }}
+      {{ ansible_distribution_release }} stable
+    state: present
+    filename: docker
+
+- name: Installer Docker Engine et plugins
+  apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    update_cache: true
+
+- name: Démarrer et activer Docker
+  service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Vérification — docker info
+  command: docker info
+  register: docker_info
+  changed_when: false
+
+- name: Afficher la version Docker
+  debug:
+    msg: "Docker installé : {{ docker_info.stdout_lines[0] }}"

@@ -1,0 +1,69 @@
+groups:
+  - name: homelab.node
+    interval: 30s
+    rules:
+
+      # Hôte injoignable depuis plus de 2 minutes
+      - alert: HostDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Hôte {{ $labels.instance }} injoignable"
+          description: "Node Exporter ne répond plus depuis 2 minutes."
+
+      # CPU > 85% pendant 5 minutes
+      - alert: HighCPU
+        expr: |
+          100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU élevé sur {{ $labels.instance }}"
+          description: "CPU à {{ $value | printf \"%.1f\" }}% depuis 5 min."
+
+      # RAM > 90%
+      - alert: HighMemory
+        expr: |
+          (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mémoire élevée sur {{ $labels.instance }}"
+          description: "RAM utilisée à {{ $value | printf \"%.1f\" }}%."
+
+      # Disque > 85%
+      - alert: DiskAlmostFull
+        expr: |
+          (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} /
+                node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disque presque plein sur {{ $labels.instance }}"
+          description: "Partition {{ $labels.mountpoint }} à {{ $value | printf \"%.1f\" }}%."
+
+      # Disque > 95% — critique
+      - alert: DiskCritical
+        expr: |
+          (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} /
+                node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DISQUE CRITIQUE sur {{ $labels.instance }}"
+          description: "Partition {{ $labels.mountpoint }} à {{ $value | printf \"%.1f\" }}%."
+
+      # Reboot détecté (uptime < 5 min)
+      - alert: HostReboot
+        expr: node_time_seconds - node_boot_time_seconds < 300
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: "Redémarrage détecté sur {{ $labels.instance }}"

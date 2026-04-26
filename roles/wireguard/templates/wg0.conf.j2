@@ -1,0 +1,33 @@
+# wg0.conf — généré par Ansible
+# Hôte : {{ inventory_hostname }} ({{ wg_role }})
+# Ne pas éditer manuellement
+
+[Interface]
+PrivateKey = {{ wg_priv }}
+Address    = {{ wg_ip }}/24
+ListenPort = {{ wg_listen_port }}
+
+{% if wg_role == 'hub' %}
+# Hub : active le forwarding et le NAT
+PostUp   = iptables -A FORWARD -i wg0 -j ACCEPT; iptables -A FORWARD -o wg0 -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+PostDown = iptables -D FORWARD -i wg0 -j ACCEPT; iptables -D FORWARD -o wg0 -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+{% endif %}
+
+{% for peer in groups['all'] %}
+{% if peer != inventory_hostname and hostvars[peer]['wg_pub'] is defined %}
+[Peer]
+# {{ peer }} — {{ hostvars[peer]['wg_role'] }}
+PublicKey  = {{ hostvars[peer]['wg_pub'] }}
+AllowedIPs = {{ hostvars[peer]['wg_ip'] }}/32
+
+{% if hostvars[peer]['wg_role'] == 'hub' %}
+# Spoke → Hub : endpoint statique + keepalive
+Endpoint            = {{ hostvars[peer]['ansible_host'] }}:{{ hostvars[peer]['wg_listen_port'] }}
+PersistentKeepalive = 25
+{% elif wg_role == 'hub' and hostvars[peer]['ansible_host'] != 'localhost' %}
+# Hub → Spoke connu (si IP fixe disponible)
+Endpoint = {{ hostvars[peer]['ansible_host'] }}:{{ hostvars[peer]['wg_listen_port'] }}
+{% endif %}
+
+{% endif %}
+{% endfor %}

@@ -1,0 +1,6 @@
+---
+# Copier ce fichier en vault.yml et chiffrer avec :
+#   ansible-vault encrypt inventory/group_vars/vault.yml
+
+vault_grafana_password: "ChangeMoi2024!"
+vault_alertmanager_slack_webhook: "https://hooks.slack.com/services/TON/WEBHOOK/ICI"

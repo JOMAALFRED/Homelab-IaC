@@ -1,0 +1,30 @@
+---
+# ── Variables globales homelab ──────────────────────────────────────────────
+
+# Réseau WireGuard
+wg_subnet: "10.0.0.0/24"
+wg_dns: "10.0.0.1"
+
+# Monitoring
+monitoring_dir: /opt/monitoring
+grafana_domain: grafana.homelab.local
+prometheus_domain: prometheus.homelab.local
+
+# Docker
+docker_compose_version: "2.26.1"
+
+# Packages communs installés sur tous les hôtes
+common_packages:
+  - curl
+  - git
+  - htop
+  - iotop
+  - net-tools
+  - ufw
+  - fail2ban
+  - unattended-upgrades
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - python3-pip
+  - jq

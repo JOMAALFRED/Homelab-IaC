@@ -1,0 +1,9 @@
+---
+# Déployer ou redéployer le stack monitoring seul
+# Usage : ansible-playbook playbooks/monitoring.yml
+
+- name: Stack monitoring
+  hosts: monitoring_hosts
+  become: true
+  roles:
+    - role: monitoring

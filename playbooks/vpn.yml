@@ -1,0 +1,9 @@
+---
+# Déployer ou reconfigurer WireGuard sur tous les hôtes
+# Usage : ansible-playbook playbooks/vpn.yml
+
+- name: WireGuard VPN mesh
+  hosts: all
+  become: true
+  roles:
+    - role: wireguard

@@ -1,0 +1,74 @@
+---
+- name: Installer wireguard-tools
+  apt:
+    name:
+      - wireguard
+      - wireguard-tools
+    state: present
+    update_cache: true
+
+- name: Activer le forwarding IP (hub uniquement)
+  sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+  when: wg_role == 'hub'
+
+- name: Créer le dossier /etc/wireguard avec permissions strictes
+  file:
+    path: /etc/wireguard
+    state: directory
+    mode: '0700'
+    owner: root
+    group: root
+
+- name: Vérifier si la clé privée existe déjà
+  stat:
+    path: /etc/wireguard/privatekey
+  register: wg_privatekey_stat
+
+- name: Générer la paire de clés WireGuard (si absente)
+  shell: |
+    wg genkey | tee /etc/wireguard/privatekey | wg pubkey > /etc/wireguard/publickey
+    chmod 600 /etc/wireguard/privatekey
+  when: not wg_privatekey_stat.stat.exists
+
+- name: Lire la clé privée
+  slurp:
+    src: /etc/wireguard/privatekey
+  register: _wg_privkey
+
+- name: Lire la clé publique
+  slurp:
+    src: /etc/wireguard/publickey
+  register: _wg_pubkey
+
+- name: Stocker les clés dans les facts de l'hôte
+  set_fact:
+    wg_priv: "{{ _wg_privkey.content | b64decode | trim }}"
+    wg_pub:  "{{ _wg_pubkey.content  | b64decode | trim }}"
+
+- name: Générer wg0.conf depuis le template
+  template:
+    src: wg0.conf.j2
+    dest: /etc/wireguard/wg0.conf
+    mode: '0600'
+    owner: root
+  notify: restart wireguard
+
+- name: Activer et démarrer wg-quick@wg0
+  service:
+    name: "wg-quick@wg0"
+    state: started
+    enabled: true
+
+- name: UFW — ouvrir les ports WireGuard des autres peers
+  ufw:
+    rule: allow
+    port: "{{ hostvars[item]['wg_listen_port'] | string }}"
+    proto: udp
+    comment: "WireGuard peer {{ item }}"
+  loop: "{{ groups['all'] | difference([inventory_hostname]) }}"
+  when: hostvars[item]['wg_role'] is defined

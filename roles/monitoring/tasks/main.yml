@@ -1,0 +1,87 @@
+---
+- name: Créer le dossier monitoring
+  file:
+    path: "{{ monitoring_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    mode: '0755'
+
+- name: Créer les sous-dossiers
+  file:
+    path: "{{ monitoring_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    mode: '0755'
+  loop:
+    - grafana/provisioning/datasources
+    - grafana/provisioning/dashboards
+    - loki
+    - promtail
+
+- name: Copier docker-compose.yml
+  copy:
+    src: docker-compose.yml
+    dest: "{{ monitoring_dir }}/docker-compose.yml"
+    owner: "{{ ansible_user }}"
+    mode: '0644'
+  notify: restart monitoring stack
+
+- name: Copier prometheus.yml
+  copy:
+    src: prometheus.yml
+    dest: "{{ monitoring_dir }}/prometheus.yml"
+    owner: "{{ ansible_user }}"
+    mode: '0644'
+  notify: reload prometheus
+
+- name: Copier alert.rules.yml
+  copy:
+    src: alert.rules.yml
+    dest: "{{ monitoring_dir }}/alert.rules.yml"
+    owner: "{{ ansible_user }}"
+    mode: '0644'
+  notify: reload prometheus
+
+- name: Copier alertmanager.yml
+  copy:
+    src: alertmanager.yml
+    dest: "{{ monitoring_dir }}/alertmanager.yml"
+    owner: "{{ ansible_user }}"
+    mode: '0644'
+
+- name: Copier promtail.yml
+  copy:
+    src: promtail.yml
+    dest: "{{ monitoring_dir }}/promtail/config.yml"
+    owner: "{{ ansible_user }}"
+    mode: '0644'
+
+- name: Créer le fichier .env depuis le vault
+  copy:
+    content: |
+      GRAFANA_PASSWORD={{ vault_grafana_password }}
+    dest: "{{ monitoring_dir }}/.env"
+    owner: "{{ ansible_user }}"
+    mode: '0600'
+
+- name: UFW — ouvrir Grafana depuis le réseau WireGuard
+  ufw:
+    rule: allow
+    src: "{{ wg_subnet }}"
+    port: "3000"
+    proto: tcp
+    comment: Grafana (WireGuard only)
+
+- name: UFW — ouvrir Prometheus depuis le réseau WireGuard
+  ufw:
+    rule: allow
+    src: "{{ wg_subnet }}"
+    port: "9090"
+    proto: tcp
+    comment: Prometheus (WireGuard only)
+
+- name: Démarrer le stack monitoring
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_dir }}"
+    state: present
+    pull: always
