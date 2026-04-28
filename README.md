@@ -111,4 +111,4 @@ homelab-iac/
 
 ## Licence
 
-MIT — Joma Alfred Moustaki
+INSI — Joma Alfred Moustaki
